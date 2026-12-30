@@ -133,6 +133,24 @@ dialog form{display:grid;gap:16px}dialog label:not(.pick){display:grid;gap:6px}.
 .lab .body{padding-top:18px}.lab .a{margin-top:18px;padding-top:18px;position:relative}.lab .a::before{content:"";position:absolute;inset:0 0 auto;height:6px;border-radius:9px;background:var(--ink)}
 .lab .a ul,.lab .a ol{margin:-4px 0 0;padding:0;list-style:none;counter-reset:n}.lab .a li{padding:8px 0;border-bottom:1px solid var(--rule)}.lab .a li:last-child{border:0;padding-bottom:0}
 .lab ol li{counter-increment:n}.lab ol li::before{content:counter(n) "  ";font-weight:800;white-space:pre}
+/* alcohols: the card is a glass. It is full on the question and drains to make room for the answer */
+.alc{--c:var(--liq);--h:172px;overflow:hidden}
+.alc .tab{justify-content:space-between;align-items:flex-start;gap:18px}
+.alc .who strong{font-size:31px;line-height:1.08;font-weight:800;letter-spacing:-.025em}.alc .who span{display:block;margin-top:7px;font-size:16px}
+.alc .fx{flex:none;font-size:19px;line-height:1.3;font-weight:700;padding-top:6px;color:var(--soft)}.alc .fx sub{font-size:.68em;line-height:0}
+.alc .body{padding:30px 2px calc(var(--h) + 18px)}
+.liq{position:absolute;inset:auto 0 0;height:var(--h);z-index:-1;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,var(--liq) 88%,#fff),var(--liq) 34%,color-mix(in srgb,var(--liq) 72%,#000))}
+.liq .w{position:absolute;left:0;bottom:calc(100% - 1px);width:100%;height:24px;display:block}.liq .w path:first-child{fill:color-mix(in srgb,var(--liq) 42%,transparent)}.liq .w path+path{fill:color-mix(in srgb,var(--liq) 88%,#fff)}
+.liq .m{position:absolute;left:50%;top:50%;height:138px;width:auto;transform:translate(-50%,-50%) rotate(var(--t,-7deg));filter:drop-shadow(0 7px 7px #0000003d)}
+.liq .ask{position:absolute;inset:0;display:grid;place-items:center;font:800 104px/1 Bric,sans-serif;color:#fff;opacity:.92}
+.shown .alc{--h:46px}.shown .alc .liq{animation:drain .65s cubic-bezier(.3,.9,.35,1) both}.shown .alc .m{display:none}
+.shown .alc .body{padding-bottom:64px}
+@keyframes drain{from{height:172px}}
+.art.alcs{gap:14px;align-items:flex-end;padding-bottom:20px}
+.art.alcs b{position:relative;width:76px;height:126px;border-radius:12px 12px 26px 26px;overflow:hidden;font-size:19px;line-height:1;text-align:center;padding-top:14px;letter-spacing:-.02em}
+.art.alcs i{position:absolute;inset:auto 0 0;height:var(--lv);background:linear-gradient(180deg,color-mix(in srgb,var(--liq) 80%,#fff),var(--liq))}
+@media(max-width:760px){.art.alcs b{height:112px}}
+@media(min-width:761px) and (max-width:1000px){.art.alcs{gap:9px}.art.alcs b{width:60px;height:116px;font-size:16px;border-radius:10px 10px 22px 22px}}
 </style>
 </head>
 <body>
@@ -2526,6 +2544,7 @@ function mount() {
   DECKS.length = BUILTIN; CARDS = [...BASE];
   PACKS.sort((a, b) => a.at - b.at).forEach(p => {
     DECKS.push({ id: p.id, name: p.name, col: MORE[p.col % MORE.length], pack: true, art: `<b></b><b></b><b>${esc([...p.name.trim()].slice(0, 2).join(''))}</b>` });
+    p.alc = isAlc(p); if (p.alc) Object.assign(DECKS.at(-1), { cls: 'alcs', art: [['EtOH', 'Ethanol', 62], ['MeOH', 'Methanol', 40], ['EG', 'Ethylene glycol', 52]].map(([t, k, h]) => `<b style="--liq:${ALC[k].liq};--lv:${h}%"><i></i>${t}</b>`).join('') });
     for (const c of p.cards) CARDS.push({ ...c, deck: p.id, sub: c.sub || p.name, pack: p });
   });
   byId = Object.fromEntries(CARDS.map(c => [c.id, c]));
@@ -2560,7 +2579,31 @@ const span = ms => { const m = ms / 6e4; return m < 60 ? Math.max(1, Math.round(
 /* ---------- card markup (cards.json is this app's own content) ---------- */
 const img = f => f ? `<img src="${window.IMGS?.[f] || 'img/' + f}" alt="">` : '';
 const pics = (h, c) => h.replace(/<img data-m="([^"]*)"\s*\/?>/g, (_, n) => { const u = c.pack.imgs[decodeURIComponent(n)]; return u ? `<img src="${u}" alt="">` : ''; });
+/* ---------- alcohols deck: colour, formula and molecule follow the section name in the file ---------- */
+const mol = (box, bonds, atoms) => `<svg class="m" viewBox="${box}" aria-hidden="true"><g stroke="#e9e6ef" stroke-width="9" stroke-linecap="round">${bonds.map(([a, b]) => `<line x1="${atoms[a][1]}" y1="${atoms[a][2]}" x2="${atoms[b][1]}" y2="${atoms[b][2]}"/>`).join('')}</g>${atoms.map(([k, x, y]) => { const [r, f, hi] = { C: [25, '#34313f', '#7b768c'], O: [24, '#d3162c', '#ff8b92'], H: [15, '#e4e1ec', '#fff'] }[k]; return `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/><circle cx="${x - r * .3}" cy="${y - r * .34}" r="${r * .3}" fill="${hi}"/>`; }).join('')}</svg>`;
+const MOL = {
+  eth: mol('0 0 310 180', [[0, 1], [1, 2], [2, 3], [0, 4], [0, 5], [0, 6], [1, 7], [1, 8]], [['C', 95, 104], ['C', 163, 70], ['O', 226, 108], ['H', 276, 82], ['H', 40, 74], ['H', 66, 152], ['H', 118, 158], ['H', 144, 19], ['H', 190, 20]]),
+  met: mol('0 0 250 180', [[0, 1], [1, 2], [0, 3], [0, 4], [0, 5]], [['C', 98, 92], ['O', 166, 112], ['H', 212, 76], ['H', 82, 34], ['H', 40, 104], ['H', 92, 152]]),
+  gly: mol('0 0 370 180', [[4, 0], [0, 1], [1, 2], [2, 3], [3, 5], [1, 6], [1, 7], [2, 8], [2, 9]], [['O', 86, 70], ['C', 150, 104], ['C', 220, 76], ['O', 284, 110], ['H', 38, 100], ['H', 332, 80], ['H', 132, 158], ['H', 174, 156], ['H', 196, 24], ['H', 238, 22]]),
+};
+const ET = 'C<sub>2</sub>H<sub>5</sub>OH';
+const ALC = {
+  'Ethanol': { liq: '#e79a12', col: 'light-dark(#96600a,#ffc65c)', fx: ET, m: 'eth' },
+  'Acute ethanol poisoning': { liq: '#c0264f', col: 'light-dark(#a81f43,#ff91ab)', fx: ET, m: 'eth' },
+  'Chronic alcoholism': { liq: '#b8602a', col: 'light-dark(#96481a,#f5ad7e)', fx: ET, m: 'eth' },
+  'Methanol': { liq: '#2e6bf0', col: 'light-dark(#2459cf,#8fb4ff)', fx: 'CH<sub>3</sub>OH', m: 'met' },
+  'Ethylene glycol': { liq: '#12a86b', col: 'light-dark(#0b7a4d,#5fdfa8)', fx: 'C<sub>2</sub>H<sub>6</sub>O<sub>2</sub>', m: 'gly' },
+  'Which alcohol': { liq: '#7a5bd6', col: 'light-dark(#6444c4,#bca6ff)', fx: '', m: '' },
+};
+const isAlc = p => p.cards.some(c => c.sub === 'Methanol') && p.cards.every(c => ALC[c.sub]);
+const tint = c => c && c.pack?.alc && ALC[c.sub]?.col || colOf(c?.deck);
+function glass(c, back) {
+  const clue = c.sub === 'Which alcohol', hit = clue && back && ALC[(c.a || '').replace(/<[^>]*>/g, '').trim()], k = hit || ALC[c.sub];
+  const name = clue ? (c.q.startsWith('Which alcohol? ') ? 'Which alcohol?' : 'Which poison?') : c.sub, q = pics(back && c.qb || c.q, c).replace(/^Which alcohol\? /, '');
+  return `<div class="sheet tile own alc" style="--liq:${k.liq};--t:${[-7, 5, -3, 8][c.q.length % 4]}deg" lang="en"><div class="tab"><div class="who"><strong>${esc(name)}</strong><span>${esc(c.topic || '')}</span></div><div class="fx">${k.fx}</div></div><div class="body"><div class="q">${q}</div>${back ? (c.a ? `<div class="a">${pics(c.a, c)}</div>` : '') + (c.pen ? `<div class="pen">${pics(c.pen, c)}</div>` : '') + (c.ad ? `<div class="add"><b>Not in your notes:</b> ${pics(c.ad, c)}</div>` : '') : ''}</div><div class="liq" aria-hidden="true"><svg class="w" viewBox="0 0 600 24" preserveAspectRatio="none"><path d="M0 10C90-6 190 0 300 10S510 22 600 6V24H0Z"/><path d="M0 16C110 26 200 22 300 14S500 4 600 16V24H0Z"/></svg>${k.m ? MOL[k.m] : back ? '' : '<span class="ask">?</span>'}</div></div>`;
+}
 function sheet(c, back) {
+  if (c.pack?.alc) return glass(c, back);
   if (c.pack) return `<div class="sheet tile own"><div class="tab"><div class="sq"><b>${esc([...c.pack.name.trim()].slice(0, 2).join(''))}</b></div><div class="who" dir="auto"><strong>${esc(c.pack.name)}</strong>${c.topic || c.sub !== c.pack.name ? `<span>${esc(c.topic || c.sub)}</span>` : ''}</div></div><div class="body"><div class="q" dir="auto">${pics(back && c.qb || c.q, c)}</div>${back ? (c.a ? `<div class="a" dir="auto">${pics(c.a, c)}</div>` : '') + (c.pen ? `<div class="pen">${pics(c.pen, c)}</div>` : '') + (c.ad ? `<div class="add" dir="auto"><b>Not in your notes:</b> ${pics(c.ad, c)}</div>` : '') : ''}</div></div>`;
   const hide = c.mys && !back, food = c.deck === 'food', cls = hide ? '' : c.sym;
   const who = food ? 'pathogen' : c.deck === 'gases' ? 'poison' : 'metal';
@@ -2586,7 +2629,7 @@ const on = (s, f) => { const e = $(s); if (e) e.onclick = f; };
 const pct = c => c.all ? 100 * c.seen / c.all : 0;
 function deckCard(d) {
   const c = counts(d.id);
-  return `<section class="deck glass"${paintDeck(d.id)}><div class="art ${d.pack ? 'pack' : d.id}" aria-hidden="true">${d.art}</div><button class="more" data-e="${d.id}" aria-label="خيارات المجموعة">⋯</button><div class="in"><h2 dir="auto">${esc(d.name)}</h2><div><div class="bar"><i style="width:${pct(c)}%"></i></div><span class="soft">درست ${c.seen} من ${c.all}، و${c.due} للمراجعة اليوم</span></div><div class="line"><button class="main" data-r="${d.id}">مراجعة</button><button data-b="${d.id}">تصفح</button></div></div></section>`;
+  return `<section class="deck glass"${paintDeck(d.id)}><div class="art ${d.cls || (d.pack ? 'pack' : d.id)}" aria-hidden="true">${d.art}</div><button class="more" data-e="${d.id}" aria-label="خيارات المجموعة">⋯</button><div class="in"><h2 dir="auto">${esc(d.name)}</h2><div><div class="bar"><i style="width:${pct(c)}%"></i></div><span class="soft">درست ${c.seen} من ${c.all}، و${c.due} للمراجعة اليوم</span></div><div class="line"><button class="main" data-r="${d.id}">مراجعة</button><button data-b="${d.id}">تصفح</button></div></div></section>`;
 }
 function dirCard(f) {
   const l = inDir(f.id), c = counts('f:' + f.id);
@@ -2721,7 +2764,7 @@ function review() {
   }
   S.id = c.id;
   const ran = inScope(S.scope).filter(x => !isNew(x) && (DB[x.id].h?.at(-1)?.[0] || 0) >= dayStart() && DB[x.id].c.due >= dayEnd()).length;
-  app.innerHTML = `<div class="study"${paintDeck(c.deck)}><div class="top"><button id="back">رجوع</button><div class="grow">${esc(deckName(S.scope))}<br><small class="soft">${t.due} مراجعة، ${t.fresh} جديدة</small></div><button id="undo" ${undo.length ? '' : 'disabled'}>تراجع</button>${starBtn(c.id)}</div><div class="prog"><i style="width:${100 * ran / (ran + t.due + t.fresh || 1)}%"></i></div><div class="stage${S.open ? ' shown' : ''}">${sheet(c, S.open)}</div><div class="foot ${S.open ? 'rate' : ''}"></div></div>`;
+  app.innerHTML = `<div class="study" style="--accent:${tint(c) || ''}"><div class="top"><button id="back">رجوع</button><div class="grow">${esc(deckName(S.scope))}<br><small class="soft">${t.due} مراجعة، ${t.fresh} جديدة</small></div><button id="undo" ${undo.length ? '' : 'disabled'}>تراجع</button>${starBtn(c.id)}</div><div class="prog"><i style="width:${100 * ran / (ran + t.due + t.fresh || 1)}%"></i></div><div class="stage${S.open ? ' shown' : ''}">${sheet(c, S.open)}</div><div class="foot ${S.open ? 'rate' : ''}"></div></div>`;
   const foot = $('.foot');
   if (S.open) {
     const opt = FSRS.fsrs({ request_retention: conf().ret, enable_fuzz: true }).repeat(cardOf(c.id), new Date()), now = Date.now();
@@ -2753,7 +2796,7 @@ function browse() {
   const near = () => { for (let k = i - 3; k <= i + 3; k++) if (list[k] && !done.has(k)) { done.add(k); paint(k); } for (const k of done) if (Math.abs(k - i) > 12) { done.delete(k); if (tr.children[k]) tr.children[k].textContent = ''; } };
   const paint = k => { const e = tr.children[k]; if (e && list[k]) { e.className = open[list[k].id] ? 'shown' : ''; e.innerHTML = sheet(list[k], open[list[k].id]); } };
   const mark = () => {
-    $('#pos').textContent = list.length ? `${i + 1} من ${list.length}` : 'لا نتائج'; S.at = i; $('.study').style.setProperty('--accent', colOf(cur()?.deck) || ''); near();
+    $('#pos').textContent = list.length ? `${i + 1} من ${list.length}` : 'لا نتائج'; S.at = i; $('.study').style.setProperty('--accent', tint(cur()) || ''); near();
     const b = $('#star'); b.disabled = !cur(); b.textContent = DB[cur()?.id]?.star ? '★' : '☆'; b.setAttribute('aria-label', 'نجمة'); b.setAttribute('aria-pressed', !!DB[cur()?.id]?.star);
     $('#prev').disabled = !i; $('#next').disabled = i >= list.length - 1; $('#flip').disabled = !cur(); label();
   };
@@ -2806,7 +2849,7 @@ function setup() {
 }
 function exam() {
   const c = byId[S.ids[S.i]];
-  app.innerHTML = `<div class="study"${paintDeck(c.deck)}><div class="top"><button id="back">إنهاء</button><div class="grow">السؤال ${S.i + 1} من ${S.ids.length}</div>${starBtn(c.id)}</div><div class="prog"><i style="width:${100 * S.i / S.ids.length}%"></i></div><div class="stage${S.open ? ' shown' : ''}">${sheet(c, S.open)}</div><div class="foot rate">${S.open ? '<button id="ok">عرفتها</button><button id="no">لم أعرفها</button>' : '<button class="main" id="show">أظهر الإجابة</button>'}</div></div>`;
+  app.innerHTML = `<div class="study" style="--accent:${tint(c) || ''}"><div class="top"><button id="back">إنهاء</button><div class="grow">السؤال ${S.i + 1} من ${S.ids.length}</div>${starBtn(c.id)}</div><div class="prog"><i style="width:${100 * S.i / S.ids.length}%"></i></div><div class="stage${S.open ? ' shown' : ''}">${sheet(c, S.open)}</div><div class="foot rate">${S.open ? '<button id="ok">عرفتها</button><button id="no">لم أعرفها</button>' : '<button class="main" id="show">أظهر الإجابة</button>'}</div></div>`;
   const f = () => { S.open = true; hold(() => $('.stage .q'), exam); }, mark = ok => { if (!ok) S.bad.push(c.id); S.open = false; if (++S.i < S.ids.length) exam(); else done(); };
   if (!S.open) { on('#show', f); on('.stage', f); } on('#ok', () => mark(1)); on('#no', () => mark(0));
   on('#star', () => toggleStar(c.id)); on('#back', () => S.i ? done() : go({ view: 'home' }));
