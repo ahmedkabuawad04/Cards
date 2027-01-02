@@ -160,6 +160,10 @@ dialog form{display:grid;gap:16px}dialog label:not(.pick){display:grid;gap:6px}.
 .art.plates{gap:10px}.art.plates b{position:relative;width:72px;height:72px;border-radius:50%;background:radial-gradient(circle at 24px 26px,#ffffffd9 0 5px,#0000 5.5px),radial-gradient(circle at 44px 22px,#ffffffb3 0 3.5px,#0000 4px),radial-gradient(circle at 40px 42px,#ffffffd9 0 6px,#0000 6.5px),radial-gradient(circle at 22px 46px,#ffffffb3 0 3px,#0000 3.5px),var(--liq);border:5px solid light-dark(#ffffffe6,#ffffff57);background-origin:border-box}
 @media(min-width:761px) and (max-width:1000px){.art.plates{gap:6px}.art.plates b{width:54px;height:54px;border-width:4px}}
 @media(max-width:400px){.art.plates b{width:62px;height:62px}}
+/* a deck file can carry its own design: colours, a drawing and a top edge for each section */
+.themed .liq .w{height:var(--eh,24px)}.themed .body{padding-bottom:calc(var(--h) + var(--eh,24px) - 6px)}.shown .themed .body{padding-bottom:calc(40px + var(--eh,24px))}
+.themed .pic{position:absolute;left:50%;top:50%;height:144px;max-width:88%;transform:translate(-50%,-50%);margin:0;border-radius:0;filter:drop-shadow(0 6px 6px #00000033)}.shown .themed .pic{display:none}
+.art.cov{padding:0}.art.cov img{width:100%;height:100%;object-fit:cover;display:block}
 </style>
 </head>
 <body>
@@ -2448,12 +2452,21 @@ window.readDeck = (() => {
     return { name: fname, cards: ok.map(r => ({ id: hash(r[0].trim()), q: t(r[0]), a: t(r[1]), ...(r[2]?.trim() ? { topic: r[2].trim().slice(0, 80) } : {}) })), imgs: {}, skipped: l.length - ok.length, lost: 0 };
   }
 
+  function design(t) {
+    if (!t || typeof t !== 'object' || !t.subs || typeof t.subs !== 'object') return;
+    const hex = x => /^#[0-9a-f]{6}$/i.test(x) ? x : '', svg = x => typeof x === 'string' && x.startsWith('<svg') && x.length < 6e4 ? x : '', txt = x => typeof x === 'string' ? x.slice(0, 80) : '', path = x => typeof x === 'string' && x.length < 2e4 && /^[MLHVCSQTAZ\d\s.,-]+$/i.test(x) ? x : '';
+    const r = { subs: {} };
+    for (const [n, v] of Object.entries(t.subs).slice(0, 60)) if (hex(v?.c)) r.subs[n.slice(0, 80)] = { c: v.c, light: hex(v.light) || v.c, dark: hex(v.dark) || v.c, art: svg(v.art), mark: txt(v.mark).slice(0, 3), title: txt(v.title), strip: txt(v.strip), fx: txt(v.fx) };
+    if (path(t.edge?.front)) r.edge = { h: Math.min(60, Math.max(8, +t.edge.h || 24)), back: path(t.edge.back), front: t.edge.front };
+    if (svg(t.cover)) r.cover = t.cover;
+    return Object.keys(r.subs).length ? r : undefined;
+  }
   function own(o, fname) {
     if (o?.app !== 'tox-deck' || !Array.isArray(o.cards)) fail(o?.app === 'tox-cards-v1' ? 'هذه نسخة احتياطية. استرجعها من الإعدادات.' : 'هذا الملف ليس مجموعة بطاقات.');
     const seen = new Set(), str = x => typeof x === 'string' ? x : '';
     const cards = o.cards.filter(c => str(c?.q)).map(c => { const r = { id: hash(str(c.id) || c.q) }; for (const k of ['q', 'qb', 'a', 'pen', 'ad']) if (str(c[k])) r[k] = clean(c[k], seen); for (const k of ['sub', 'topic']) if (str(c[k])) r[k] = c[k].slice(0, 80); return r; });
     const imgs = {}; for (const n of seen) if (/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(o.imgs?.[n] || '')) imgs[n] = o.imgs[n];
-    return { name: str(o.name) || fname, cards, imgs, skipped: o.cards.length - cards.length, lost: seen.size - Object.keys(imgs).length };
+    return { name: str(o.name) || fname, theme: design(o.theme), cards, imgs, skipped: o.cards.length - cards.length, lost: seen.size - Object.keys(imgs).length };
   }
 
   return async (file, step = () => { }) => {
@@ -2553,6 +2566,7 @@ function mount() {
   DECKS.length = BUILTIN; CARDS = [...BASE];
   PACKS.sort((a, b) => a.at - b.at).forEach(p => {
     DECKS.push({ id: p.id, name: p.name, col: MORE[p.col % MORE.length], pack: true, art: `<b></b><b></b><b>${esc([...p.name.trim()].slice(0, 2).join(''))}</b>` });
+    if (p.theme?.cover) Object.assign(DECKS.at(-1), { cls: 'cov', art: `<img src="${svgUrl(p.theme.cover)}" alt="">` });
     p.food = isFood(p); if (p.food) Object.assign(DECKS.at(-1), { cls: 'plates', art: ['Preformed toxin', 'STEC', 'Cholera'].map(k => `<b style="--liq:${FOOD[k].liq}"></b>`).join('') });
     p.alc = isAlc(p); if (p.alc) Object.assign(DECKS.at(-1), { cls: 'alcs', art: [['EtOH', 'Ethanol', 62], ['MeOH', 'Methanol', 40], ['EG', 'Ethylene glycol', 52], ['IPA', 'Isopropanol', 70]].filter(x => p.cards.some(c => c.sub === x[1])).map(([t, k, h]) => `<b style="--liq:${ALC[k].liq};--lv:${h}%"><i></i>${t}</b>`).join('') });
     for (const c of p.cards) CARDS.push({ ...c, deck: p.id, sub: c.sub || p.name, pack: p });
@@ -2561,7 +2575,7 @@ function mount() {
 }
 async function addPack(p) {
   const old = PACKS.find(x => x.id === p.id), used = PACKS.map(x => x.col);
-  const pack = { id: p.id, name: p.name, cards: p.cards, imgs: p.imgs, at: old?.at || Date.now(), col: old?.col ?? Math.max(0, MORE.findIndex((_, i) => !used.includes(i)) ) };
+  const pack = { id: p.id, name: p.name, theme: p.theme, cards: p.cards, imgs: p.imgs, at: old?.at || Date.now(), col: old?.col ?? Math.max(0, MORE.findIndex((_, i) => !used.includes(i)) ) };
   await idb('readwrite', o => o.put(pack)); PACKS = [...PACKS.filter(x => x.id !== p.id), pack]; mount(); navigator.storage?.persist?.().catch(() => { });
 }
 
@@ -2609,7 +2623,9 @@ const ALC = {
   'Which alcohol': { liq: '#7a5bd6', col: 'light-dark(#6444c4,#bca6ff)', fx: '', m: '' },
 };
 const isAlc = p => p.cards.some(c => c.sub === 'Methanol') && p.cards.every(c => ALC[c.sub]);
-const tint = c => c?.pack?.alc && ALC[c.sub]?.col || c?.pack?.food && FOOD[c.sub]?.col || colOf(c?.deck);
+const svgUrl = x => 'data:image/svg+xml,' + encodeURIComponent(x).replace(/'/g, '%27');
+const skin = c => c?.pack?.theme?.subs[c.sub];
+const tint = c => skin(c) ? `light-dark(${skin(c).light},${skin(c).dark})` : c?.pack?.alc && ALC[c.sub]?.col || c?.pack?.food && FOOD[c.sub]?.col || colOf(c?.deck);
 function glass(c, back) {
   const cas = c.sub === 'Clinical cases', clue = cas || c.sub === 'Which alcohol', hit = clue && back && ALC[(c.a || '').replace(/<[^>]*>/g, '').trim()], k = hit || ALC[c.sub];
   const name = clue ? (cas ? 'Clinical case' : c.q.startsWith('Which alcohol? ') ? 'Which alcohol?' : c.q.startsWith('Which poison') ? 'Which poison?' : 'Compare') : c.sub, q = pics(back && c.qb || c.q, c).replace(/^Which alcohol\? /, '');
@@ -2655,7 +2671,13 @@ function plate(c, back) {
   const q = pics(back && c.qb || c.q, c).replace(/^Which pathogen\? /, '');
   return `<div class="sheet tile own alc" style="--liq:${k.liq}" lang="en"><div class="tab"><div class="who"><strong>${cas ? 'Clinical case' : clue ? 'Which pathogen?' : esc(c.sub)}</strong><span>${esc(c.topic || '')}</span></div></div><div class="body"><div class="q">${q}</div>${back ? (c.a ? `<div class="a">${pics(c.a, c)}</div>` : '') + (c.pen ? `<div class="pen">${pics(c.pen, c)}</div>` : '') + (c.ad ? `<div class="add"><b>Not in your notes:</b> ${pics(c.ad, c)}</div>` : '') : ''}</div><div class="liq plate" aria-hidden="true"><div class="agar"></div>${k.g ? GERM[k.g] : back ? '' : '<span class="ask">?</span>'}</div></div>`;
 }
+function themed(c, back) {
+  const k = skin(c), e = c.pack.theme.edge || { h: 24, back: 'M0 25C90 5 190 15 300 30S510 55 600 15V60H0Z', front: 'M0 40C110 65 200 55 300 35S500 10 600 40V60H0Z' };
+  let q = pics(back && c.qb || c.q, c); if (k.strip && q.startsWith(k.strip)) q = q.slice(k.strip.length);
+  return `<div class="sheet tile own alc themed" style="--liq:${k.c};--eh:${e.h}px"><div class="tab"><div class="who" dir="auto"><strong>${esc(k.title || c.sub)}</strong><span>${esc(c.topic || '')}</span></div><div class="fx">${esc(k.fx)}</div></div><div class="body"><div class="q" dir="auto">${q}</div>${back ? (c.a ? `<div class="a" dir="auto">${pics(c.a, c)}</div>` : '') + (c.pen ? `<div class="pen">${pics(c.pen, c)}</div>` : '') + (c.ad ? `<div class="add" dir="auto"><b>Not in your notes:</b> ${pics(c.ad, c)}</div>` : '') : ''}</div><div class="liq" aria-hidden="true"><svg class="w" viewBox="0 0 600 60" preserveAspectRatio="none"><path d="${e.back}"/><path d="${e.front}"/></svg>${k.art ? `<img class="pic" src="${svgUrl(k.art)}" alt="">` : k.mark && !back ? `<span class="ask">${esc(k.mark)}</span>` : ''}</div></div>`;
+}
 function sheet(c, back) {
+  if (skin(c)) return themed(c, back);
   if (c.pack?.food) return plate(c, back);
   if (c.pack?.alc) return glass(c, back);
   if (c.pack) return `<div class="sheet tile own"><div class="tab"><div class="sq"><b>${esc([...c.pack.name.trim()].slice(0, 2).join(''))}</b></div><div class="who" dir="auto"><strong>${esc(c.pack.name)}</strong>${c.topic || c.sub !== c.pack.name ? `<span>${esc(c.topic || c.sub)}</span>` : ''}</div></div><div class="body"><div class="q" dir="auto">${pics(back && c.qb || c.q, c)}</div>${back ? (c.a ? `<div class="a" dir="auto">${pics(c.a, c)}</div>` : '') + (c.pen ? `<div class="pen">${pics(c.pen, c)}</div>` : '') + (c.ad ? `<div class="add" dir="auto"><b>Not in your notes:</b> ${pics(c.ad, c)}</div>` : '') : ''}</div></div>`;
@@ -2799,7 +2821,7 @@ if (SOLO) {
     try {
       const o = JSON.parse(await f.text()); if (o.app !== KEY || !o.db || typeof o.db !== 'object') throw 0;
       let n = 0;
-      for (const p of Array.isArray(o.packs) ? o.packs : []) { const q = await readDeck(new File([JSON.stringify({ app: 'tox-deck', name: p.name, cards: p.cards, imgs: p.imgs })], 'x.json')); if (/^u[a-z0-9]+$/.test(p.id) && !PACKS.some(x => x.id === p.id)) { q.id = p.id; q.cards = q.cards.map((c, i) => ({ ...c, id: String(p.cards[i].id) })).filter(c => c.id.startsWith(p.id + '-')); await addPack(q); n++; } }
+      for (const p of Array.isArray(o.packs) ? o.packs : []) { const q = await readDeck(new File([JSON.stringify({ app: 'tox-deck', name: p.name, theme: p.theme, cards: p.cards, imgs: p.imgs })], 'x.json')); if (/^u[a-z0-9]+$/.test(p.id) && !PACKS.some(x => x.id === p.id)) { q.id = p.id; q.cards = q.cards.map((c, i) => ({ ...c, id: String(p.cards[i].id) })).filter(c => c.id.startsWith(p.id + '-')); await addPack(q); n++; } }
       for (const [id, v] of Object.entries(o.db)) {
         const good = v && Number.isFinite(v.u) && (id === 'set' || (id === 'dirs' && Array.isArray(v.list) && v.list.every(f => /^[a-z0-9]+$/.test(f?.id) && typeof f.name === 'string')) || /^x-\d+$/.test(id) || ((byId[id] || /^u[a-z0-9]+-[a-z0-9]+$/.test(id)) && (v.c === null || Number.isFinite(v.c?.due))));
         if (good && !(DB[id]?.u >= v.u)) { DB[id] = v; n++; }
