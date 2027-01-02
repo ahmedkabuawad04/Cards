@@ -133,6 +133,7 @@ dialog form{display:grid;gap:16px}dialog label:not(.pick){display:grid;gap:6px}.
 .lab .body{padding-top:18px}.lab .a{margin-top:18px;padding-top:18px;position:relative}.lab .a::before{content:"";position:absolute;inset:0 0 auto;height:6px;border-radius:9px;background:var(--ink)}
 .lab .a ul,.lab .a ol{margin:-4px 0 0;padding:0;list-style:none;counter-reset:n}.lab .a li{padding:8px 0;border-bottom:1px solid var(--rule)}.lab .a li:last-child{border:0;padding-bottom:0}
 .lab ol li{counter-increment:n}.lab ol li::before{content:counter(n) "  ";font-weight:800;white-space:pre}
+.art.alcs:has(b:nth-child(4)){gap:9px}.art.alcs:has(b:nth-child(4)) b{width:min(62px,22%);font-size:16px}
 /* alcohols: the card is a glass. It is full on the question and drains to make room for the answer */
 .alc{--c:var(--liq);--h:172px;overflow:hidden}
 .alc .tab{justify-content:space-between;align-items:flex-start;gap:18px}
@@ -2544,7 +2545,7 @@ function mount() {
   DECKS.length = BUILTIN; CARDS = [...BASE];
   PACKS.sort((a, b) => a.at - b.at).forEach(p => {
     DECKS.push({ id: p.id, name: p.name, col: MORE[p.col % MORE.length], pack: true, art: `<b></b><b></b><b>${esc([...p.name.trim()].slice(0, 2).join(''))}</b>` });
-    p.alc = isAlc(p); if (p.alc) Object.assign(DECKS.at(-1), { cls: 'alcs', art: [['EtOH', 'Ethanol', 62], ['MeOH', 'Methanol', 40], ['EG', 'Ethylene glycol', 52]].map(([t, k, h]) => `<b style="--liq:${ALC[k].liq};--lv:${h}%"><i></i>${t}</b>`).join('') });
+    p.alc = isAlc(p); if (p.alc) Object.assign(DECKS.at(-1), { cls: 'alcs', art: [['EtOH', 'Ethanol', 62], ['MeOH', 'Methanol', 40], ['EG', 'Ethylene glycol', 52], ['IPA', 'Isopropanol', 70]].filter(x => p.cards.some(c => c.sub === x[1])).map(([t, k, h]) => `<b style="--liq:${ALC[k].liq};--lv:${h}%"><i></i>${t}</b>`).join('') });
     for (const c of p.cards) CARDS.push({ ...c, deck: p.id, sub: c.sub || p.name, pack: p });
   });
   byId = Object.fromEntries(CARDS.map(c => [c.id, c]));
@@ -2584,6 +2585,7 @@ const mol = (box, bonds, atoms) => `<svg class="m" viewBox="${box}" aria-hidden=
 const MOL = {
   eth: mol('0 0 310 180', [[0, 1], [1, 2], [2, 3], [0, 4], [0, 5], [0, 6], [1, 7], [1, 8]], [['C', 95, 104], ['C', 163, 70], ['O', 226, 108], ['H', 276, 82], ['H', 40, 74], ['H', 66, 152], ['H', 118, 158], ['H', 144, 19], ['H', 190, 20]]),
   met: mol('0 0 250 180', [[0, 1], [1, 2], [0, 3], [0, 4], [0, 5]], [['C', 98, 92], ['O', 166, 112], ['H', 212, 76], ['H', 82, 34], ['H', 40, 104], ['H', 92, 152]]),
+  iso: mol('0 0 320 190', [[0, 1], [1, 2], [1, 3], [3, 4], [1, 5], [0, 6], [0, 7], [0, 8], [2, 9], [2, 10], [2, 11]], [['C', 92, 116], ['C', 160, 90], ['C', 228, 116], ['O', 160, 32], ['H', 203, 17], ['H', 160, 143], ['H', 44, 94], ['H', 66, 162], ['H', 114, 163], ['H', 276, 94], ['H', 254, 162], ['H', 206, 163]]),
   gly: mol('0 0 370 180', [[4, 0], [0, 1], [1, 2], [2, 3], [3, 5], [1, 6], [1, 7], [2, 8], [2, 9]], [['O', 86, 70], ['C', 150, 104], ['C', 220, 76], ['O', 284, 110], ['H', 38, 100], ['H', 332, 80], ['H', 132, 158], ['H', 174, 156], ['H', 196, 24], ['H', 238, 22]]),
 };
 const ET = 'C<sub>2</sub>H<sub>5</sub>OH';
@@ -2593,13 +2595,15 @@ const ALC = {
   'Chronic alcoholism': { liq: '#b8602a', col: 'light-dark(#96481a,#f5ad7e)', fx: ET, m: 'eth' },
   'Methanol': { liq: '#2e6bf0', col: 'light-dark(#2459cf,#8fb4ff)', fx: 'CH<sub>3</sub>OH', m: 'met' },
   'Ethylene glycol': { liq: '#12a86b', col: 'light-dark(#0b7a4d,#5fdfa8)', fx: 'C<sub>2</sub>H<sub>6</sub>O<sub>2</sub>', m: 'gly' },
+  'Isopropanol': { liq: '#0c9fb5', col: 'light-dark(#08727f,#6fdbe8)', fx: 'C<sub>3</sub>H<sub>7</sub>OH', m: 'iso' },
+  'Clinical cases': { liq: '#7a5bd6', col: 'light-dark(#6444c4,#bca6ff)', fx: '', m: '' },
   'Which alcohol': { liq: '#7a5bd6', col: 'light-dark(#6444c4,#bca6ff)', fx: '', m: '' },
 };
 const isAlc = p => p.cards.some(c => c.sub === 'Methanol') && p.cards.every(c => ALC[c.sub]);
 const tint = c => c && c.pack?.alc && ALC[c.sub]?.col || colOf(c?.deck);
 function glass(c, back) {
-  const clue = c.sub === 'Which alcohol', hit = clue && back && ALC[(c.a || '').replace(/<[^>]*>/g, '').trim()], k = hit || ALC[c.sub];
-  const name = clue ? (c.q.startsWith('Which alcohol? ') ? 'Which alcohol?' : 'Which poison?') : c.sub, q = pics(back && c.qb || c.q, c).replace(/^Which alcohol\? /, '');
+  const cas = c.sub === 'Clinical cases', clue = cas || c.sub === 'Which alcohol', hit = clue && back && ALC[(c.a || '').replace(/<[^>]*>/g, '').trim()], k = hit || ALC[c.sub];
+  const name = clue ? (cas ? 'Clinical case' : c.q.startsWith('Which alcohol? ') ? 'Which alcohol?' : c.q.startsWith('Which poison') ? 'Which poison?' : 'Compare') : c.sub, q = pics(back && c.qb || c.q, c).replace(/^Which alcohol\? /, '');
   return `<div class="sheet tile own alc" style="--liq:${k.liq};--t:${[-7, 5, -3, 8][c.q.length % 4]}deg" lang="en"><div class="tab"><div class="who"><strong>${esc(name)}</strong><span>${esc(c.topic || '')}</span></div><div class="fx">${k.fx}</div></div><div class="body"><div class="q">${q}</div>${back ? (c.a ? `<div class="a">${pics(c.a, c)}</div>` : '') + (c.pen ? `<div class="pen">${pics(c.pen, c)}</div>` : '') + (c.ad ? `<div class="add"><b>Not in your notes:</b> ${pics(c.ad, c)}</div>` : '') : ''}</div><div class="liq" aria-hidden="true"><svg class="w" viewBox="0 0 600 24" preserveAspectRatio="none"><path d="M0 10C90-6 190 0 300 10S510 22 600 6V24H0Z"/><path d="M0 16C110 26 200 22 300 14S500 4 600 16V24H0Z"/></svg>${k.m ? MOL[k.m] : back ? '' : '<span class="ask">?</span>'}</div></div>`;
 }
 function sheet(c, back) {
