@@ -152,6 +152,14 @@ dialog form{display:grid;gap:16px}dialog label:not(.pick){display:grid;gap:6px}.
 .art.alcs i{position:absolute;inset:auto 0 0;height:var(--lv);background:linear-gradient(180deg,color-mix(in srgb,var(--liq) 80%,#fff),var(--liq))}
 @media(max-width:760px){.art.alcs b{height:112px}}
 @media(min-width:761px) and (max-width:1000px){.art.alcs{gap:9px}.art.alcs b{width:60px;height:116px;font-size:16px;border-radius:10px 10px 22px 22px}}
+/* food poisoning 2026: the card holds a culture plate. It slides down to make room for the answer */
+.alc .plate{background:none;overflow:hidden;height:calc(var(--h) + 22px)}
+.plate .agar{position:absolute;left:50%;top:6px;width:124%;height:430px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at 50% 24%,color-mix(in srgb,var(--liq) 82%,#fff),var(--liq) 46%,color-mix(in srgb,var(--liq) 76%,#000));border:8px solid light-dark(#dcd8e6,#4b485b);box-shadow:inset 0 0 0 3px #ffffff59,inset 0 12px 20px -6px #00000047}
+.plate .germs{position:absolute;left:50%;top:26px;width:420px;max-width:100%;height:150px;transform:translateX(-50%)}
+.plate .ask{top:30px}.shown .alc .germs{display:none}.shown .alc .plate{animation:sink .65s cubic-bezier(.3,.9,.35,1) both}@keyframes sink{from{height:194px}}
+.art.plates{gap:10px}.art.plates b{position:relative;width:72px;height:72px;border-radius:50%;background:radial-gradient(circle at 24px 26px,#ffffffd9 0 5px,#0000 5.5px),radial-gradient(circle at 44px 22px,#ffffffb3 0 3.5px,#0000 4px),radial-gradient(circle at 40px 42px,#ffffffd9 0 6px,#0000 6.5px),radial-gradient(circle at 22px 46px,#ffffffb3 0 3px,#0000 3.5px),var(--liq);border:5px solid light-dark(#ffffffe6,#ffffff57);background-origin:border-box}
+@media(min-width:761px) and (max-width:1000px){.art.plates{gap:6px}.art.plates b{width:54px;height:54px;border-width:4px}}
+@media(max-width:400px){.art.plates b{width:62px;height:62px}}
 </style>
 </head>
 <body>
@@ -2545,6 +2553,7 @@ function mount() {
   DECKS.length = BUILTIN; CARDS = [...BASE];
   PACKS.sort((a, b) => a.at - b.at).forEach(p => {
     DECKS.push({ id: p.id, name: p.name, col: MORE[p.col % MORE.length], pack: true, art: `<b></b><b></b><b>${esc([...p.name.trim()].slice(0, 2).join(''))}</b>` });
+    p.food = isFood(p); if (p.food) Object.assign(DECKS.at(-1), { cls: 'plates', art: ['Preformed toxin', 'STEC', 'Cholera'].map(k => `<b style="--liq:${FOOD[k].liq}"></b>`).join('') });
     p.alc = isAlc(p); if (p.alc) Object.assign(DECKS.at(-1), { cls: 'alcs', art: [['EtOH', 'Ethanol', 62], ['MeOH', 'Methanol', 40], ['EG', 'Ethylene glycol', 52], ['IPA', 'Isopropanol', 70]].filter(x => p.cards.some(c => c.sub === x[1])).map(([t, k, h]) => `<b style="--liq:${ALC[k].liq};--lv:${h}%"><i></i>${t}</b>`).join('') });
     for (const c of p.cards) CARDS.push({ ...c, deck: p.id, sub: c.sub || p.name, pack: p });
   });
@@ -2600,13 +2609,54 @@ const ALC = {
   'Which alcohol': { liq: '#7a5bd6', col: 'light-dark(#6444c4,#bca6ff)', fx: '', m: '' },
 };
 const isAlc = p => p.cards.some(c => c.sub === 'Methanol') && p.cards.every(c => ALC[c.sub]);
-const tint = c => c && c.pack?.alc && ALC[c.sub]?.col || colOf(c?.deck);
+const tint = c => c?.pack?.alc && ALC[c.sub]?.col || c?.pack?.food && FOOD[c.sub]?.col || colOf(c?.deck);
 function glass(c, back) {
   const cas = c.sub === 'Clinical cases', clue = cas || c.sub === 'Which alcohol', hit = clue && back && ALC[(c.a || '').replace(/<[^>]*>/g, '').trim()], k = hit || ALC[c.sub];
   const name = clue ? (cas ? 'Clinical case' : c.q.startsWith('Which alcohol? ') ? 'Which alcohol?' : c.q.startsWith('Which poison') ? 'Which poison?' : 'Compare') : c.sub, q = pics(back && c.qb || c.q, c).replace(/^Which alcohol\? /, '');
   return `<div class="sheet tile own alc" style="--liq:${k.liq};--t:${[-7, 5, -3, 8][c.q.length % 4]}deg" lang="en"><div class="tab"><div class="who"><strong>${esc(name)}</strong><span>${esc(c.topic || '')}</span></div><div class="fx">${k.fx}</div></div><div class="body"><div class="q">${q}</div>${back ? (c.a ? `<div class="a">${pics(c.a, c)}</div>` : '') + (c.pen ? `<div class="pen">${pics(c.pen, c)}</div>` : '') + (c.ad ? `<div class="add"><b>Not in your notes:</b> ${pics(c.ad, c)}</div>` : '') : ''}</div><div class="liq" aria-hidden="true"><svg class="w" viewBox="0 0 600 24" preserveAspectRatio="none"><path d="M0 10C90-6 190 0 300 10S510 22 600 6V24H0Z"/><path d="M0 16C110 26 200 22 300 14S500 4 600 16V24H0Z"/></svg>${k.m ? MOL[k.m] : back ? '' : '<span class="ask">?</span>'}</div></div>`;
 }
+/* ---------- food poisoning 2026 deck: each section has the plate its bacteria grow on, and their shape ---------- */
+const GERM = (() => {
+  const at = (x, y, r, g) => `<g transform="translate(${x} ${y}) rotate(${r})">${g}</g>`;
+  const P = [[62, 84, -24], [118, 46, 18], [150, 112, -8], [206, 60, 34], [232, 122, -30], [292, 50, -14], [304, 106, 22], [362, 86, -40]];
+  const wrap = g => `<svg class="germs" viewBox="0 0 420 150" aria-hidden="true">${g}</svg>`;
+  const all = (f, p = P) => wrap(p.map(([x, y, r], i) => at(x, y, r, f(i))).join(''));
+  const rod = (c, w = 46, h = 17) => `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${c}"/><rect x="${-w / 2 + 7}" y="${-h / 2 + 3.5}" width="${w * .42}" height="3.5" rx="1.75" fill="#fff" opacity=".5"/>`;
+  const tail = c => `<path d="M22 0q8-9 15 0t15 0M-20-6q-8-10-16-4M-20 6q-8 10-16 4" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`;
+  const ball = (c, x, y) => `<circle cx="${x}" cy="${y}" r="10.5" fill="${c}"/><circle cx="${x - 3}" cy="${y - 4}" r="3" fill="#fff" opacity=".55"/>`;
+  const V = '#4f2a9c', K = '#ffe1ec';
+  return {
+    staph: wrap(at(104, 72, 0, [[0, 0], [20, -3], [9, 17], [-11, 17], [-19, -4], [-6, -19], [14, -21], [29, 14], [0, 35]].map(p => ball(V, ...p)).join('')) + at(226, 50, 22, rod(V, 44, 18)) + at(266, 66, 22, rod(V, 44, 18)) + at(306, 82, 22, rod(V, 44, 18)) + at(218, 116, 0, [[0, 0], [20, 4], [8, -18]].map(p => ball(V, ...p)).join('')) + at(352, 44, 0, [[0, 0], [17, 11]].map(p => ball(V, ...p)).join(''))),
+    perf: all(() => rod('#3c1f80', 54, 23)),
+    inv: wrap(P.map(([x, y, r], i) => at(x, y, r, i % 3 === 0 ? rod(K) + tail(K) : i % 3 === 1 ? rod(K, 38, 17) : `<path d="M-30 0q7-16 15 0t15 0t15 0t15 0" fill="none" stroke="${K}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`)).join('')),
+    ecoli: all(() => rod(K) + tail(K)),
+    vib: all(() => `<path d="M-19 7Q-3-15 20 3" fill="none" stroke="#fff6c9" stroke-width="15" stroke-linecap="round"/><path d="M26 6q8 9 15 1t14 2" fill="none" stroke="#fff6c9" stroke-width="2.4" stroke-linecap="round"/>`),
+    bot: all(() => rod('#f0c8ff', 46, 14) + '<ellipse cx="24" rx="14" ry="12" fill="#f0c8ff"/><ellipse cx="25" rx="8" ry="6.5" fill="#fff"/>'),
+    pill: all(i => i % 2 ? '<circle r="18" fill="#fff"/><path d="M-11 0H11" stroke="#9fb7ee" stroke-width="3" stroke-linecap="round"/>' : '<rect x="-29" y="-12" width="58" height="24" rx="12" fill="#fff"/><path d="M0-12H17a12 12 0 0 1 0 24H0Z" fill="#ffb02e"/>', [[74, 82, -24], [136, 48, 18], [186, 112, 14], [232, 54, 0], [290, 96, -30], [346, 66, 20]]),
+  };
+})();
+GERM.mix = GERM.inv;
+const FOOD = {
+  'Overview': { liq: '#e8761c', col: 'light-dark(#a84f0a,#ffb07a)', g: 'mix' },
+  'Preformed toxin': { liq: '#eeb01e', col: 'light-dark(#8a6206,#ffd567)', g: 'staph' },
+  'Toxin formed in gut': { liq: '#c42b38', col: 'light-dark(#aa2230,#ff959d)', g: 'perf' },
+  'Invasive bacteria': { liq: '#0d8f8c', col: 'light-dark(#08716e,#67dbd6)', g: 'inv' },
+  'STEC': { liq: '#d8407f', col: 'light-dark(#b02a63,#ff93bb)', g: 'ecoli' },
+  'Cholera': { liq: '#5f9e22', col: 'light-dark(#45770f,#abe06c)', g: 'vib' },
+  'Botulism': { liq: '#8d4a2c', col: 'light-dark(#8a4526,#f0ab8a)', g: 'bot' },
+  'Drugs': { liq: '#2e6bf0', col: 'light-dark(#2459cf,#8fb4ff)', g: 'pill' },
+  'Which pathogen': { liq: '#7a5bd6', col: 'light-dark(#6444c4,#bca6ff)', g: '' },
+  'Clinical cases': { liq: '#7a5bd6', col: 'light-dark(#6444c4,#bca6ff)', g: '' },
+};
+const isFood = p => p.cards.some(c => c.sub === 'STEC') && p.cards.every(c => FOOD[c.sub]);
+const WHO = [[/^Staph/, 'Preformed toxin'], [/^Clostridium perf/, 'Toxin formed in gut'], [/^Salmonella/, 'Invasive bacteria'], [/^E\. coli/, 'STEC'], [/^Vibrio/, 'Cholera'], [/^(Clostridium bot|Botulism)/, 'Botulism']];
+function plate(c, back) {
+  const cas = c.sub === 'Clinical cases', clue = cas || c.sub === 'Which pathogen', ans = (c.a || '').replace(/<[^>]*>/g, '').trim(), hit = clue && back && WHO.find(w => w[0].test(ans)), k = FOOD[hit ? hit[1] : c.sub];
+  const q = pics(back && c.qb || c.q, c).replace(/^Which pathogen\? /, '');
+  return `<div class="sheet tile own alc" style="--liq:${k.liq}" lang="en"><div class="tab"><div class="who"><strong>${cas ? 'Clinical case' : clue ? 'Which pathogen?' : esc(c.sub)}</strong><span>${esc(c.topic || '')}</span></div></div><div class="body"><div class="q">${q}</div>${back ? (c.a ? `<div class="a">${pics(c.a, c)}</div>` : '') + (c.pen ? `<div class="pen">${pics(c.pen, c)}</div>` : '') + (c.ad ? `<div class="add"><b>Not in your notes:</b> ${pics(c.ad, c)}</div>` : '') : ''}</div><div class="liq plate" aria-hidden="true"><div class="agar"></div>${k.g ? GERM[k.g] : back ? '' : '<span class="ask">?</span>'}</div></div>`;
+}
 function sheet(c, back) {
+  if (c.pack?.food) return plate(c, back);
   if (c.pack?.alc) return glass(c, back);
   if (c.pack) return `<div class="sheet tile own"><div class="tab"><div class="sq"><b>${esc([...c.pack.name.trim()].slice(0, 2).join(''))}</b></div><div class="who" dir="auto"><strong>${esc(c.pack.name)}</strong>${c.topic || c.sub !== c.pack.name ? `<span>${esc(c.topic || c.sub)}</span>` : ''}</div></div><div class="body"><div class="q" dir="auto">${pics(back && c.qb || c.q, c)}</div>${back ? (c.a ? `<div class="a" dir="auto">${pics(c.a, c)}</div>` : '') + (c.pen ? `<div class="pen">${pics(c.pen, c)}</div>` : '') + (c.ad ? `<div class="add" dir="auto"><b>Not in your notes:</b> ${pics(c.ad, c)}</div>` : '') : ''}</div></div>`;
   const hide = c.mys && !back, food = c.deck === 'food', cls = hide ? '' : c.sym;
